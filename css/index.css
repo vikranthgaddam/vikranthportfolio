@@ -986,6 +986,13 @@ button {
   gap: 0.75rem;
 }
 
+.blog-footer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
 .blog-read-link {
   font-family: var(--font-mono);
   font-size: 0.73rem;
@@ -993,6 +1000,16 @@ button {
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--accent-primary);
+}
+
+.blog-read-count {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
 }
 
 /* ==========================================================================

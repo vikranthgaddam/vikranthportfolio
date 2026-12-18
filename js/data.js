@@ -256,6 +256,7 @@ export const COMPETENCIES = [
 
 export const BLOG_POSTS = [
   {
+    slug: "taming-tail-latency-rust-io-uring",
     index: "ESSAY // 01",
     date: "DEV.TO SERIES",
     readTime: "8 MIN READ",
@@ -266,6 +267,7 @@ export const BLOG_POSTS = [
     url: "https://dev.to/vikranthgaddam"
   },
   {
+    slug: "sub-35ms-firecracker-ebpf-xdp",
     index: "ESSAY // 02",
     date: "DEV.TO SERIES",
     readTime: "7 MIN READ",
@@ -276,6 +278,7 @@ export const BLOG_POSTS = [
     url: "https://dev.to/vikranthgaddam"
   },
   {
+    slug: "zero-downtime-postgres-migrations",
     index: "ESSAY // 03",
     date: "DEV.TO SERIES",
     readTime: "6 MIN READ",

@@ -1,4 +1,10 @@
-import { PROFILE, PROJECTS, EXPERIENCE, COMPETENCIES } from "./data.js";
+import { PROFILE, PROJECTS, EXPERIENCE, COMPETENCIES, BLOG_POSTS } from "./data.js";
+import { trackEvent, initOutboundLinkTracking } from "./analytics.js";
+import {
+  hydrateBlogReadCounts,
+  incrementBlogRead,
+  slugifyBlogId
+} from "./blog-reads.js";
 
 function renderProjects(filter = "all") {
   const grid = document.getElementById("projects-grid");
@@ -117,6 +123,7 @@ function renderExperience() {
     const header = el.querySelector(".timeline-header");
     const details = el.querySelector(".timeline-details");
     const toggle = el.querySelector(".timeline-toggle");
+    const item = EXPERIENCE[Number(el.dataset.expIdx)];
 
     const handleToggle = () => {
       const isHidden = details.hasAttribute("hidden");
@@ -128,6 +135,13 @@ function renderExperience() {
         details.setAttribute("hidden", "");
         header.setAttribute("aria-expanded", "false");
         toggle.textContent = "Expand +";
+      }
+      if (item) {
+        trackEvent("experience_toggle", {
+          company: item.company,
+          role: item.role,
+          action: isHidden ? "expand" : "collapse"
+        });
       }
     };
 
@@ -163,10 +177,15 @@ function renderBlogCards(posts) {
   const grid = document.getElementById("blog-grid");
   if (!grid) return;
 
-  grid.innerHTML = posts
+  const postsWithSlugs = posts.map((post) => ({
+    ...post,
+    slug: post.slug || slugifyBlogId(post.title)
+  }));
+
+  grid.innerHTML = postsWithSlugs
     .map(
       (post) => `
-      <a href="${post.url}" target="_blank" rel="noopener noreferrer" class="blog-card">
+      <a href="${post.url}" target="_blank" rel="noopener noreferrer" class="blog-card" data-blog-slug="${post.slug}">
         <div class="blog-card-top">
           <div class="blog-meta-row">
             <span class="blog-index">${post.index}</span>
@@ -181,12 +200,30 @@ function renderBlogCards(posts) {
               .map((tag) => `<span class="stack-pill">#${tag}</span>`)
               .join("")}
           </div>
-          <span class="blog-read-link">Read on Dev.to ↗</span>
+          <div class="blog-footer-row">
+            <span class="blog-read-link">Read on Dev.to ↗</span>
+            <span class="blog-read-count" data-blog-reads="${post.slug}" aria-label="0 reads">0 reads</span>
+          </div>
         </div>
       </a>
     `
     )
     .join("");
+
+  grid.querySelectorAll(".blog-card").forEach((card, idx) => {
+    const post = postsWithSlugs[idx];
+    if (!post) return;
+    card.addEventListener("click", () => {
+      incrementBlogRead(post.slug);
+      trackEvent("blog_read", {
+        slug: post.slug,
+        title: post.title,
+        url: post.url
+      });
+    });
+  });
+
+  hydrateBlogReadCounts(postsWithSlugs.map((post) => post.slug));
 }
 
 async function loadDevToBlog() {
@@ -203,6 +240,7 @@ async function loadDevToBlog() {
     const articles = await res.json();
     if (Array.isArray(articles) && articles.length > 0) {
       const livePosts = articles.map((art, i) => ({
+        slug: art.slug ? slugifyBlogId(art.slug) : slugifyBlogId(art.title),
         index: `DEV.TO // 0${i + 1}`,
         date: art.readable_publish_date
           ? art.readable_publish_date.toUpperCase()
@@ -227,6 +265,12 @@ async function loadDevToBlog() {
 function openDrawer(projectId) {
   const project = PROJECTS.find((p) => p.id === projectId);
   if (!project) return;
+
+  trackEvent("case_study_open", {
+    project_id: project.id,
+    title: project.title,
+    category: project.category
+  });
 
   const drawer = document.getElementById("case-study-drawer");
   const backdrop = document.getElementById("drawer-backdrop");
@@ -310,7 +354,8 @@ function closeDrawer() {
   document.body.style.overflow = "";
 }
 
-function copyEmailToClipboard() {
+function copyEmailToClipboard(location = "unknown") {
+  trackEvent("copy_email", { location });
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(PROFILE.email).catch(() => {});
   }
@@ -324,6 +369,7 @@ function copyEmailToClipboard() {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
+  initOutboundLinkTracking();
   renderProjects("all");
   renderExperience();
   renderCompetencies();
@@ -337,7 +383,9 @@ document.addEventListener("DOMContentLoaded", () => {
       });
       btn.classList.add("active");
       btn.setAttribute("aria-selected", "true");
-      renderProjects(btn.dataset.filter);
+      const category = btn.dataset.filter;
+      trackEvent("project_filter", { category });
+      renderProjects(category);
     });
   });
 
@@ -347,11 +395,25 @@ document.addEventListener("DOMContentLoaded", () => {
     if (e.key === "Escape") closeDrawer();
   });
 
-  ["header-copy-email", "hero-copy-email", "footer-copy-email"].forEach((id) => {
-    document.getElementById(id)?.addEventListener("click", copyEmailToClipboard);
+  const copyButtons = [
+    ["header-copy-email", "header"],
+    ["hero-copy-email", "hero"],
+    ["footer-copy-email", "footer"]
+  ];
+  copyButtons.forEach(([id, location]) => {
+    document
+      .getElementById(id)
+      ?.addEventListener("click", () => copyEmailToClipboard(location));
   });
 
-  ["print-resume-btn", "experience-print-btn"].forEach((id) => {
-    document.getElementById(id)?.addEventListener("click", () => window.print());
+  const printButtons = [
+    ["print-resume-btn", "header"],
+    ["experience-print-btn", "experience"]
+  ];
+  printButtons.forEach(([id, location]) => {
+    document.getElementById(id)?.addEventListener("click", () => {
+      trackEvent("print_resume", { location });
+      window.print();
+    });
   });
 });
